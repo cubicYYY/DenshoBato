@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from densho_bato.schedulers import Cron, Custom, Daily, Now, Periodic, Weekdays
 
@@ -64,6 +65,35 @@ class TestCron:
             assert False, "Should raise ValueError"
         except ValueError:
             pass
+
+    def test_timezone_returns_future_local(self):
+        tz = timezone(timedelta(hours=9))  # fixed UTC+9
+        s = Cron("* * * * *", tz=tz)
+        t = s.next_trigger()
+        assert t is not None
+        assert t > datetime.now()
+        assert t.tzinfo is None  # result is naive local
+
+    def test_timezone_matches_in_target_tz(self):
+        tz = timezone(timedelta(hours=14))
+        s = Cron("* * * * *", tz=tz)
+        t = s.next_trigger()
+        assert t is not None
+        assert t > datetime.now()
+
+    def test_timezone_successive_calls_advance(self):
+        tz = timezone(timedelta(hours=-5))  # fixed UTC-5
+        s = Cron("* * * * *", tz=tz)
+        t1 = s.next_trigger()
+        t2 = s.next_trigger()
+        assert t2 > t1
+
+    def test_timezone_with_zoneinfo(self):
+        tz = ZoneInfo("Asia/Tokyo")
+        s = Cron("* * * * *", tz=tz)
+        t = s.next_trigger()
+        assert t is not None
+        assert t > datetime.now()
 
 
 class TestDaily:
